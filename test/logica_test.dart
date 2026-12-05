@@ -1,4 +1,5 @@
 import 'package:eventaflex_admin/core/utilidades/formato.dart';
+import 'package:eventaflex_admin/datos/modelos/solicitud_soporte.dart';
 import 'package:eventaflex_admin/logica/filtros.dart';
 import 'package:eventaflex_admin/logica/metricas.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,6 +85,38 @@ void main() {
     test('filtra y cuenta por estado', () {
       expect(Filtros.soporte(lista, estado: 'cerrado').map((s) => s.id), ['cerrada']);
       expect(Filtros.conteoSoporte(lista), {'abierto': 2, 'respondido': 1, 'cerrado': 1});
+    });
+  });
+
+  group('Soporte por emergencia (v2.11)', () {
+    final lista = [
+      solicitud('mediaNueva', creada: DateTime.utc(2026, 12, 5)),
+      solicitud('criticaVieja', prioridad: 'critica', creada: DateTime.utc(2026, 12, 1)),
+      solicitud('baja', prioridad: 'baja', creada: DateTime.utc(2026, 12, 4)),
+      solicitud('criticaNueva', prioridad: 'critica', origen: 'pre_login', creada: DateTime.utc(2026, 12, 3)),
+      solicitud('criticaCerrada', prioridad: 'critica', estado: 'cerrado', creada: DateTime.utc(2026, 12, 6)),
+    ];
+
+    test('abiertas críticas primero (recientes arriba); luego el resto de abiertas por fecha', () {
+      expect(Filtros.soporte(lista).map((s) => s.id).toList(),
+          ['criticaNueva', 'criticaVieja', 'mediaNueva', 'baja', 'criticaCerrada']);
+    });
+
+    test('filtra y cuenta por emergencia', () {
+      expect(Filtros.soporte(lista, estado: 'abierto', prioridad: 'critica').map((s) => s.id),
+          ['criticaNueva', 'criticaVieja']);
+      expect(Filtros.soporte(lista, prioridad: 'baja').map((s) => s.id), ['baja']);
+      expect(Filtros.conteoPrioridad(lista), {'critica': 3, 'media': 1, 'baja': 1});
+    });
+
+    test('solicitudes antiguas sin campos v2.11 se leen como media y autenticadas', () {
+      final s = SolicitudSoporte.desdeMapa('x', {'nombreNegocio': 'N', 'mensaje': 'M', 'estado': 'abierto'});
+      expect((s.prioridad, s.categoria, s.preLogin, s.correoContacto), ('media', 'consulta', false, ''));
+      final p = SolicitudSoporte.desdeMapa('y', {
+        'nombreNegocio': 'N', 'mensaje': 'M', 'estado': 'abierto', 'prioridad': 'critica',
+        'categoria': 'acceso', 'origen': 'pre_login', 'correoContacto': 'a@b.ec', 'telefonoContacto': '0991234567',
+      });
+      expect((p.prioridad, p.categoria, p.preLogin, p.telefonoContacto), ('critica', 'acceso', true, '0991234567'));
     });
   });
 

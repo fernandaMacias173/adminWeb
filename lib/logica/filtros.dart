@@ -34,21 +34,38 @@ class Filtros {
 
   static const _prioridad = {'abierto': 0, 'respondido': 1, 'cerrado': 2};
 
-  /// Filtra por estado (null = todas). Abiertas primero; dentro de cada
-  /// estado, la más reciente primero.
+  /// Una abierta crítica va antes que cualquier otra abierta (v2.11).
+  static int _urgencia(SolicitudSoporte s) => s.estado == 'abierto' && s.prioridad == 'critica' ? 0 : 1;
+
+  /// Filtra por estado y por emergencia (null = todas). Abiertas primero y,
+  /// entre ellas, las críticas; dentro de cada grupo, la más reciente primero.
   static List<SolicitudSoporte> soporte(
     Iterable<SolicitudSoporte> lista, {
     String? estado,
+    String? prioridad,
   }) {
-    final r = lista.where((s) => estado == null || s.estado == estado).toList()
+    final r = lista
+        .where((s) => (estado == null || s.estado == estado) && (prioridad == null || s.prioridad == prioridad))
+        .toList()
       ..sort((a, b) {
         final p = (_prioridad[a.estado] ?? 3).compareTo(_prioridad[b.estado] ?? 3);
         if (p != 0) return p;
+        final u = _urgencia(a).compareTo(_urgencia(b));
+        if (u != 0) return u;
         final fa = a.creadoEn ?? DateTime.fromMillisecondsSinceEpoch(0);
         final fb = b.creadoEn ?? DateTime.fromMillisecondsSinceEpoch(0);
         return fb.compareTo(fa);
       });
     return r;
+  }
+
+  /// Número de solicitudes por prioridad, para los chips de emergencia.
+  static Map<String, int> conteoPrioridad(Iterable<SolicitudSoporte> lista) {
+    final m = {for (final p in SolicitudSoporte.prioridades.keys) p: 0};
+    for (final s in lista) {
+      m[s.prioridad] = (m[s.prioridad] ?? 0) + 1;
+    }
+    return m;
   }
 
   /// Número de solicitudes por estado, para los chips de filtro.

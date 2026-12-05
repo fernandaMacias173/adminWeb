@@ -20,6 +20,21 @@ class InsigniaSoporte extends StatelessWidget {
       };
 }
 
+/// Prioridad (v2.11): Crítica en Coral con alerta, Media en Ámbar, Baja
+/// neutra. Siempre con ícono y texto, no solo color.
+class InsigniaPrioridad extends StatelessWidget {
+  const InsigniaPrioridad({super.key, required this.prioridad});
+
+  final String prioridad;
+
+  @override
+  Widget build(BuildContext context) => switch (prioridad) {
+        'critica' => const Insignia(texto: 'Crítica', icono: Icons.warning_amber_rounded, color: ColoresAdmin.coral),
+        'baja' => const Insignia(texto: 'Baja', icono: Icons.low_priority, color: ColoresAdmin.fondo),
+        _ => const Insignia(texto: 'Media', icono: Icons.flag_outlined, color: ColoresAdmin.ambar),
+      };
+}
+
 /// Una solicitud de Soporte con su mensaje, la respuesta y las acciones.
 class TarjetaSolicitud extends StatelessWidget {
   const TarjetaSolicitud({
@@ -53,12 +68,36 @@ class TarjetaSolicitud extends StatelessWidget {
                     s.nombreNegocio.isEmpty ? 'Negocio sin nombre' : s.nombreNegocio,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  Text('Enviada el ${Formato.fechaHora(s.creadoEn)}', style: const TextStyle(fontSize: 13)),
+                  Text(
+                    'Enviada el ${Formato.fechaHora(s.creadoEn)} · '
+                    '${SolicitudSoporte.categorias[s.categoria] ?? s.categoria}',
+                    style: const TextStyle(fontSize: 13),
+                  ),
                 ],
               ),
             ),
+          ]),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            InsigniaPrioridad(key: Key('prioridad-${s.id}'), prioridad: s.prioridad),
+            if (s.preLogin)
+              Insignia(
+                key: Key('prelogin-${s.id}'),
+                texto: 'Sin acceso (pre-login)',
+                icono: Icons.lock_outline,
+                color: ColoresAdmin.lila,
+              ),
             InsigniaSoporte(estado: s.estado),
           ]),
+          if (s.correoContacto.isNotEmpty || s.telefonoContacto.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(spacing: 20, runSpacing: 6, children: [
+              if (s.telefonoContacto.isNotEmpty)
+                _Contacto(clave: 'telefono-${s.id}', icono: Icons.phone_outlined, texto: s.telefonoContacto),
+              if (s.correoContacto.isNotEmpty)
+                _Contacto(clave: 'correo-${s.id}', icono: Icons.alternate_email, texto: s.correoContacto),
+            ]),
+          ],
           const SizedBox(height: 14),
           SelectableText(s.mensaje, style: const TextStyle(fontSize: 15, height: 1.5)),
           if (s.respuesta.isNotEmpty) ...[
@@ -116,6 +155,31 @@ class TarjetaSolicitud extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dato de contacto seleccionable (para copiarlo a WhatsApp o al correo).
+class _Contacto extends StatelessWidget {
+  const _Contacto({required this.clave, required this.icono, required this.texto});
+
+  final String clave;
+  final IconData icono;
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icono, size: 18, color: ColoresAdmin.azulNoche),
+          const SizedBox(width: 6),
+          Flexible(
+            child: SelectableText(
+              texto,
+              key: Key(clave),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      );
 }
 
 /// Pide el texto de la respuesta. Devuelve null si se cancela.
