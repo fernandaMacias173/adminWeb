@@ -10,6 +10,11 @@ class SolicitudSoporte {
     this.respuesta = '',
     this.respondidoEn,
     this.creadoEn,
+    this.correoContacto = '',
+    this.telefonoContacto = '',
+    this.categoria = 'consulta',
+    this.prioridad = 'media',
+    this.origen = 'app_autenticada',
   });
 
   final String id;
@@ -22,6 +27,35 @@ class SolicitudSoporte {
   final String respuesta;
   final DateTime? respondidoEn;
   final DateTime? creadoEn;
+
+  // v2.11: contacto y clasificación. Las solicitudes antiguas no los tienen:
+  // se leen con los mismos valores por defecto que usan las reglas.
+  final String correoContacto;
+  final String telefonoContacto;
+
+  /// `acceso`, `cobro`, `tecnico` o `consulta`.
+  final String categoria;
+
+  /// `critica`, `media` o `baja`.
+  final String prioridad;
+
+  /// `pre_login` (sin sesión) o `app_autenticada`.
+  final String origen;
+
+  bool get preLogin => origen == 'pre_login';
+
+  static const prioridades = <String, String>{
+    'critica': 'Crítica',
+    'media': 'Media',
+    'baja': 'Baja',
+  };
+
+  static const categorias = <String, String>{
+    'acceso': 'Acceso',
+    'cobro': 'Cobro',
+    'tecnico': 'Técnico',
+    'consulta': 'Consulta',
+  };
 
   static const estados = <String, String>{
     'abierto': 'Abierta',
@@ -39,5 +73,10 @@ class SolicitudSoporte {
         respuesta: m['respuesta'] as String? ?? '',
         respondidoEn: m['respondidoEn'] as DateTime?,
         creadoEn: m['creadoEn'] as DateTime?,
+        correoContacto: m['correoContacto'] as String? ?? '',
+        telefonoContacto: m['telefonoContacto'] as String? ?? '',
+        categoria: m['categoria'] as String? ?? 'consulta',
+        prioridad: m['prioridad'] as String? ?? 'media',
+        origen: m['origen'] as String? ?? 'app_autenticada',
       );
 }
