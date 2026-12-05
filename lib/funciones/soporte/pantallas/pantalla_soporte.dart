@@ -1,0 +1,108 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/utilidades/errores.dart';
+import '../../../core/widgets/estado_vista.dart';
+import '../../../datos/modelos/solicitud_soporte.dart';
+import '../../../datos/repositorios/soporte_repositorio.dart';
+import '../../../logica/filtros.dart';
+import '../widgets/tarjeta_solicitud.dart';
+
+/// Bandeja de Soporte (F9.4): filtrar por estado, responder (pasa a
+/// `respondido` con `respuesta` y `respondidoEn`) y cerrar manualmente.
+class PantallaSoporte extends ConsumerStatefulWidget {
+  const PantallaSoporte({super.key});
+
+  @override
+  ConsumerState<PantallaSoporte> createState() => _PantallaSoporteState();
+}
+
+class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
+  String? _estado = 'abierto';
+  final _ocupadas = <String>{};
+
+  Future<void> _ejecutar(String id, Future<void> Function() accion, String exito) async {
+    setState(() => _ocupadas.add(id));
+    try {
+      await accion();
+      if (mounted) mostrarAviso(context, exito);
+    } catch (e) {
+      if (mounted) mostrarAviso(context, 'No se pudo guardar. ${ErroresAdmin.mensaje(e)}');
+    } finally {
+      if (mounted) setState(() => _ocupadas.remove(id));
+    }
+  }
+
+  Future<void> _responder(SolicitudSoporte s) async {
+    final texto = await pedirRespuesta(context, s);
+    if (texto == null || !mounted) return;
+    await _ejecutar(s.id, () => ref.read(proveedorSoporte).responder(s.id, texto), 'Respuesta enviada.');
+  }
+
+  Future<void> _cerrar(SolicitudSoporte s) =>
+      _ejecutar(s.id, () => ref.read(proveedorSoporte).cerrar(s.id), 'Solicitud cerrada.');
+
+  @override
+  Widget build(BuildContext context) {
+    final lista = ref.watch(proveedorListaSoporte);
+    return lista.when(
+      loading: () => const VistaCargando(texto: 'Cargando solicitudes…'),
+      error: (e, _) => VistaMensaje(
+        icono: Icons.cloud_off,
+        titulo: 'No pudimos cargar las solicitudes',
+        texto: ErroresAdmin.mensaje(e),
+        esError: true,
+        accion: () => ref.invalidate(proveedorListaSoporte),
+      ),
+      data: (todas) {
+        final conteo = Filtros.conteoSoporte(todas);
+        final visibles = Filtros.soporte(todas, estado: _estado);
+        final filtros = <(String?, String)>[
+          ('abierto', 'Abiertas (${conteo['abierto']})'),
+          ('respondido', 'Respondidas (${conteo['respondido']})'),
+          ('cerrado', 'Cerradas (${conteo['cerrado']})'),
+          (null, 'Todas (${todas.length})'),
+        ];
+        return Contenido(children: [
+          const Encabezado(
+            titulo: 'Soporte',
+            texto: 'Consultas que los negocios envían desde la app móvil.',
+          ),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final (valor, texto) in filtros)
+              ChoiceChip(
+                key: Key('soporte-${valor ?? 'todas'}'),
+                label: Text(texto),
+                selected: _estado == valor,
+                onSelected: (_) => setState(() => _estado = valor),
+              ),
+          ]),
+          const SizedBox(height: 20),
+          if (visibles.isEmpty)
+            Panel(
+              child: VistaMensaje(
+                icono: Icons.inbox_outlined,
+                titulo: _estado == 'abierto' ? 'No hay solicitudes pendientes' : 'No hay solicitudes aquí',
+                texto: _estado == 'abierto'
+                    ? 'Todas las consultas están atendidas.'
+                    : 'Cambia el filtro para ver otras solicitudes.',
+              ),
+            )
+          else
+            for (final s in visibles)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: TarjetaSolicitud(
+                  key: Key('solicitud-${s.id}'),
+                  solicitud: s,
+                  ocupada: _ocupadas.contains(s.id),
+                  alResponder: () => _responder(s),
+                  alCerrar: () => _cerrar(s),
+                ),
+              ),
+        ]);
+      },
+    );
+  }
+}
