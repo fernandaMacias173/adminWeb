@@ -105,7 +105,8 @@ class SoporteFalso implements SoporteRepositorio {
         id: s.id, negocioId: s.negocioId, nombreNegocio: s.nombreNegocio, mensaje: s.mensaje,
         estado: estado, respuesta: respuesta ?? s.respuesta,
         respondidoEn: respuesta != null ? DateTime.utc(2026, 12, 4, 15) : s.respondidoEn,
-        creadoEn: s.creadoEn,
+        creadoEn: s.creadoEn, correoContacto: s.correoContacto, telefonoContacto: s.telefonoContacto,
+        categoria: s.categoria, prioridad: s.prioridad, origen: s.origen,
       );
 
   void _actualizar(String id, SolicitudSoporte Function(SolicitudSoporte) f) {
@@ -144,7 +145,9 @@ NegocioResumen negocio(
       creadoEn: DateTime.utc(2026, 1, 15, 17),
     );
 
-SolicitudSoporte solicitud(String id, {String estado = 'abierto', DateTime? creada, String respuesta = ''}) =>
+SolicitudSoporte solicitud(String id,
+        {String estado = 'abierto', DateTime? creada, String respuesta = '', String prioridad = 'media',
+        String origen = 'app_autenticada', String correo = '', String telefono = ''}) =>
     SolicitudSoporte(
       id: id,
       negocioId: 'n-$id',
@@ -153,6 +156,10 @@ SolicitudSoporte solicitud(String id, {String estado = 'abierto', DateTime? crea
       estado: estado,
       respuesta: respuesta,
       creadoEn: creada ?? DateTime.utc(2026, 12, 1),
+      prioridad: prioridad,
+      origen: origen,
+      correoContacto: correo,
+      telefonoContacto: telefono,
     );
 
 final errorPermisos = FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');

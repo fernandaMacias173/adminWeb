@@ -131,6 +131,41 @@ void main() {
       expect(find.byKey(const Key('respuesta-s1')), findsOneWidget);
     });
 
+    testWidgets('v2.11: insignias, pre-login, contacto visible, orden y filtro por emergencia', (tester) async {
+      final repo = SoporteFalso([
+        solicitud('media', creada: DateTime.utc(2026, 12, 5)),
+        solicitud('urgente', prioridad: 'critica', origen: 'pre_login', creada: DateTime.utc(2026, 12, 2),
+            correo: 'ana@correo.ec', telefono: '+593 99 123 4567'),
+        solicitud('baja', prioridad: 'baja', creada: DateTime.utc(2026, 12, 4)),
+      ]);
+      await montar(tester, const PantallaSoporte(), soporte: repo);
+      // La crítica va primero aunque sea la más antigua.
+      final y = {
+        for (final id in ['urgente', 'media', 'baja']) id: tester.getTopLeft(find.byKey(Key('solicitud-$id'))).dy,
+      };
+      expect(y['urgente']! < y['media']! && y['media']! < y['baja']!, isTrue);
+      expect(find.descendant(of: find.byKey(const Key('prioridad-urgente')), matching: find.text('Crítica')), findsOneWidget);
+      expect(find.byKey(const Key('prelogin-urgente')), findsOneWidget);
+      expect(find.byKey(const Key('prelogin-media')), findsNothing);
+      expect(find.text('Sin acceso (pre-login)'), findsOneWidget);
+      expect(find.byKey(const Key('telefono-urgente')), findsOneWidget);
+      expect(find.text('ana@correo.ec'), findsOneWidget);
+      expect(find.text('+593 99 123 4567'), findsOneWidget);
+      expect(find.text('Crítica (1)'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('emergencia-critica')));
+      await tester.pump();
+      expect(find.byKey(const Key('solicitud-urgente')), findsOneWidget);
+      expect(find.byKey(const Key('solicitud-media')), findsNothing);
+      await tester.tap(find.byKey(const Key('emergencia-baja')));
+      await tester.pump();
+      expect(find.byKey(const Key('solicitud-baja')), findsOneWidget);
+      expect(find.byKey(const Key('solicitud-urgente')), findsNothing);
+      await tester.tap(find.byKey(const Key('emergencia-todas')));
+      await tester.pump();
+      expect(find.byKey(const Key('solicitud-media')), findsOneWidget);
+    });
+
     testWidgets('marcar como cerrada', (tester) async {
       final repo = SoporteFalso(solicitudes);
       await montar(tester, const PantallaSoporte(), soporte: repo);

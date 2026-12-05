@@ -20,6 +20,7 @@ class PantallaSoporte extends ConsumerStatefulWidget {
 
 class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
   String? _estado = 'abierto';
+  String? _prioridad;
   final _ocupadas = <String>{};
 
   Future<void> _ejecutar(String id, Future<void> Function() accion, String exito) async {
@@ -57,7 +58,15 @@ class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
       ),
       data: (todas) {
         final conteo = Filtros.conteoSoporte(todas);
-        final visibles = Filtros.soporte(todas, estado: _estado);
+        final visibles = Filtros.soporte(todas, estado: _estado, prioridad: _prioridad);
+        // Conteo por emergencia dentro del estado elegido.
+        final delEstado = Filtros.soporte(todas, estado: _estado);
+        final porPrioridad = Filtros.conteoPrioridad(delEstado);
+        final emergencias = <(String?, String)>[
+          (null, 'Todas (${delEstado.length})'),
+          for (final MapEntry(key: p, value: texto) in SolicitudSoporte.prioridades.entries)
+            (p, '$texto (${porPrioridad[p]})'),
+        ];
         final filtros = <(String?, String)>[
           ('abierto', 'Abiertas (${conteo['abierto']})'),
           ('respondido', 'Respondidas (${conteo['respondido']})'),
@@ -67,7 +76,7 @@ class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
         return Contenido(children: [
           const Encabezado(
             titulo: 'Soporte',
-            texto: 'Consultas que los negocios envían desde la app móvil.',
+            texto: 'Consultas que los negocios envían desde la app móvil, también sin iniciar sesión.',
           ),
           Wrap(spacing: 10, runSpacing: 10, children: [
             for (final (valor, texto) in filtros)
@@ -76,6 +85,18 @@ class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
                 label: Text(texto),
                 selected: _estado == valor,
                 onSelected: (_) => setState(() => _estado = valor),
+              ),
+          ]),
+          const SizedBox(height: 12),
+          Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            const Text('Emergencia:', style: TextStyle(fontWeight: FontWeight.w600)),
+            for (final (valor, texto) in emergencias)
+              ChoiceChip(
+                key: Key('emergencia-${valor ?? 'todas'}'),
+                avatar: valor == 'critica' ? const Icon(Icons.warning_amber_rounded, size: 18) : null,
+                label: Text(texto),
+                selected: _prioridad == valor,
+                onSelected: (_) => setState(() => _prioridad = valor),
               ),
           ]),
           const SizedBox(height: 20),
