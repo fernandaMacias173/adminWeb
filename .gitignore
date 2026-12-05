@@ -36,3 +36,5 @@ coverage/
 doc/api/
 *.g.dart
 *.freezed.dart
+# Identificadores del proyecto Firebase: se generan localmente (igual que FRONT_MOVIL)
+lib/firebase_options.dart
