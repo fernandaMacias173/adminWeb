@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../modelos/negocio_resumen.dart';
@@ -14,9 +15,12 @@ abstract class NegociosRepositorio {
 }
 
 class NegociosFirestore implements NegociosRepositorio {
-  NegociosFirestore(this._db);
+  NegociosFirestore(this._db, this._uidAdmin);
 
   final FirebaseFirestore _db;
+
+  /// uid del superadministrador con sesión (auditoría, DERCAS v2.19).
+  final String? Function() _uidAdmin;
 
   static DateTime? _fecha(Object? v) => v is Timestamp ? v.toDate() : null;
 
@@ -38,12 +42,23 @@ class NegociosFirestore implements NegociosRepositorio {
     if (estado != 'activo' && estado != 'suspendido') {
       throw ArgumentError.value(estado, 'estado');
     }
-    return _db.doc('Negocios/$uid').update({'estado': estado});
+    final admin = _uidAdmin();
+    if (admin == null) throw StateError('Sin sesión de superadministrador.');
+    // Auditoría obligatoria (DERCAS v2.19): quién y cuándo, con la hora del
+    // servidor. Las reglas rechazan el cambio si falta o no coincide.
+    return _db.doc('Negocios/$uid').update({
+      'estado': estado,
+      'estadoActualizadoEn': FieldValue.serverTimestamp(),
+      'estadoActualizadoPor': admin,
+    });
   }
 }
 
 final proveedorNegocios = Provider<NegociosRepositorio>(
-  (ref) => NegociosFirestore(FirebaseFirestore.instance),
+  (ref) => NegociosFirestore(
+    FirebaseFirestore.instance,
+    () => FirebaseAuth.instance.currentUser?.uid,
+  ),
 );
 
 final proveedorListaNegocios = StreamProvider<List<NegocioResumen>>(
