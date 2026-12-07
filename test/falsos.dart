@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:eventaflex_admin/core/tema/tema_admin.dart';
+import 'package:eventaflex_admin/datos/modelos/alerta_seguridad.dart';
 import 'package:eventaflex_admin/datos/modelos/negocio_resumen.dart';
 import 'package:eventaflex_admin/datos/modelos/solicitud_soporte.dart';
+import 'package:eventaflex_admin/datos/repositorios/alertas_repositorio.dart';
 import 'package:eventaflex_admin/datos/repositorios/autenticacion_repositorio.dart';
 import 'package:eventaflex_admin/datos/repositorios/negocios_repositorio.dart';
 import 'package:eventaflex_admin/datos/repositorios/soporte_repositorio.dart';
+import 'package:eventaflex_admin/datos/servicios/intentos_acceso.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -127,6 +130,51 @@ class SoporteFalso implements SoporteRepositorio {
   }
 }
 
+class AlertasFalso implements AlertasRepositorio {
+  AlertasFalso(List<AlertaSeguridad> iniciales) : _lista = [...iniciales];
+
+  List<AlertaSeguridad> _lista;
+  final _cambios = StreamController<List<AlertaSeguridad>>.broadcast();
+  final atendidas = <String>[];
+
+  @override
+  Stream<List<AlertaSeguridad>> observar() async* {
+    yield _lista;
+    yield* _cambios.stream;
+  }
+
+  @override
+  Future<void> atender(String id) async {
+    atendidas.add(id);
+    _lista = [
+      for (final a in _lista)
+        a.id == id
+            ? AlertaSeguridad(
+                id: a.id, correo: '', tipoAcceso: a.tipoAcceso, estado: 'atendida', reportes: a.reportes,
+                creadaEn: a.creadaEn, atendidaEn: DateTime.utc(2026, 12, 6, 16),
+              )
+            : a,
+    ];
+    _cambios.add(_lista);
+  }
+}
+
+class AlertaIntentosFalsa implements AlertaIntentos {
+  final enviadas = <String>[];
+  @override
+  Future<void> enviar(String correo) async => enviadas.add(correo);
+}
+
+AlertaSeguridad alerta(String id, {String estado = 'pendiente', String tipo = 'app_dueno_negocio', int reportes = 1}) =>
+    AlertaSeguridad(
+      id: id,
+      correo: estado == 'pendiente' ? '$id@intento.ec' : '',
+      tipoAcceso: tipo,
+      estado: estado,
+      reportes: reportes,
+      creadaEn: DateTime.utc(2026, 12, 6, 15),
+    );
+
 NegocioResumen negocio(
   String uid, {
   String nombre = 'Negocio',
@@ -172,6 +220,9 @@ Future<void> montar(
   AutenticacionFalsa? auth,
   NegociosFalso? negocios,
   SoporteFalso? soporte,
+  AlertasFalso? alertas,
+  AlertaIntentosFalsa? alertaIntentos,
+  DateTime Function()? reloj,
   Size tamano = const Size(1400, 1000),
 }) async {
   tester.view.physicalSize = tamano;
@@ -183,6 +234,9 @@ Future<void> montar(
       proveedorAutenticacion.overrideWithValue(auth ?? AutenticacionFalsa()),
       proveedorNegocios.overrideWithValue(negocios ?? NegociosFalso(const [])),
       proveedorSoporte.overrideWithValue(soporte ?? SoporteFalso(const [])),
+      proveedorAlertas.overrideWithValue(alertas ?? AlertasFalso(const [])),
+      proveedorAlertaIntentos.overrideWithValue(alertaIntentos ?? AlertaIntentosFalsa()),
+      if (reloj != null) proveedorRelojAcceso.overrideWithValue(reloj),
     ],
     child: MaterialApp(theme: TemaAdmin.claro, home: hijo is Scaffold ? hijo : Scaffold(body: hijo)),
   ));

@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../datos/repositorios/alertas_repositorio.dart';
 import '../../datos/repositorios/autenticacion_repositorio.dart';
 import '../../datos/repositorios/soporte_repositorio.dart';
 import '../../funciones/metricas/pantallas/pantalla_metricas.dart';
 import '../../funciones/negocios/pantallas/pantalla_negocios.dart';
+import '../../funciones/seguridad/pantallas/pantalla_alertas.dart';
 import '../../funciones/soporte/pantallas/pantalla_soporte.dart';
 import '../tema/colores.dart';
 
@@ -21,7 +23,11 @@ const _secciones = [
   _Seccion('Resumen', Icons.insights_outlined, Icons.insights),
   _Seccion('Negocios', Icons.storefront_outlined, Icons.storefront),
   _Seccion('Soporte', Icons.support_agent_outlined, Icons.support_agent),
+  _Seccion('Seguridad', Icons.shield_outlined, Icons.shield),
 ];
+
+/// Índice de la sección de alertas de seguridad (v2.21).
+const _seguridad = 3;
 
 /// Estructura del panel, desktop-first (AGENTS 6.3): barra lateral en
 /// pantallas anchas y barra inferior en pantallas pequeñas.
@@ -60,17 +66,27 @@ class _MarcoPanelState extends ConsumerState<MarcoPanel> {
             ?.where((s) => s.estado == 'abierto')
             .length ??
         0;
-    final contenido = switch (_actual) {
+    final alertas = ref.watch(proveedorListaAlertas).value?.where((a) => a.pendiente).length ?? 0;
+    final pantalla = switch (_actual) {
       0 => PantallaMetricas(irANegocios: () => setState(() => _actual = 1)),
       1 => const PantallaNegocios(),
-      _ => const PantallaSoporte(),
+      2 => const PantallaSoporte(),
+      _ => const PantallaAlertas(),
     };
+    // Aviso inmediato en cualquier sección mientras haya alertas pendientes.
+    final contenido = alertas > 0 && _actual != _seguridad
+        ? Column(children: [
+            _AvisoAlertas(pendientes: alertas, alRevisar: () => setState(() => _actual = _seguridad)),
+            Expanded(child: pantalla),
+          ])
+        : pantalla;
+    int contador(int i) => switch (i) { 2 => abiertas, _seguridad => alertas, _ => 0 };
     if (MediaQuery.sizeOf(context).width >= 900) {
       return Scaffold(
         body: Row(children: [
           _BarraLateral(
             actual: _actual,
-            abiertas: abiertas,
+            contador: contador,
             alElegir: (i) => setState(() => _actual = i),
             alSalir: _salir,
           ),
@@ -103,10 +119,10 @@ class _MarcoPanelState extends ConsumerState<MarcoPanel> {
           for (final (i, s) in _secciones.indexed)
             NavigationDestination(
               icon: Badge(
-                isLabelVisible: i == 2 && abiertas > 0,
-                backgroundColor: ColoresAdmin.ambar,
+                isLabelVisible: contador(i) > 0,
+                backgroundColor: i == _seguridad ? ColoresAdmin.coral : ColoresAdmin.ambar,
                 textColor: ColoresAdmin.azulNoche,
-                label: Text('$abiertas'),
+                label: Text('${contador(i)}'),
                 child: Icon(s.icono),
               ),
               selectedIcon: Icon(s.iconoActivo),
@@ -121,13 +137,13 @@ class _MarcoPanelState extends ConsumerState<MarcoPanel> {
 class _BarraLateral extends StatelessWidget {
   const _BarraLateral({
     required this.actual,
-    required this.abiertas,
+    required this.contador,
     required this.alElegir,
     required this.alSalir,
   });
 
   final int actual;
-  final int abiertas;
+  final int Function(int) contador;
   final ValueChanged<int> alElegir;
   final VoidCallback alSalir;
 
@@ -161,7 +177,8 @@ class _BarraLateral extends StatelessWidget {
                 key: Key('menu-$i'),
                 seccion: s,
                 activo: i == actual,
-                contador: i == 2 ? abiertas : 0,
+                contador: contador(i),
+                colorContador: i == _seguridad ? ColoresAdmin.coral : ColoresAdmin.ambar,
                 alTocar: () => alElegir(i),
               ),
             const Spacer(),
@@ -187,12 +204,14 @@ class _ItemMenu extends StatelessWidget {
     required this.seccion,
     required this.activo,
     required this.contador,
+    this.colorContador = ColoresAdmin.ambar,
     required this.alTocar,
   });
 
   final _Seccion seccion;
   final bool activo;
   final int contador;
+  final Color colorContador;
   final VoidCallback alTocar;
 
   @override
@@ -225,12 +244,12 @@ class _ItemMenu extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: ColoresAdmin.ambar,
+                      color: colorContador,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       '$contador',
-                      semanticsLabel: '$contador abiertas',
+                      semanticsLabel: '$contador pendientes',
                       style: const TextStyle(
                         color: ColoresAdmin.azulNoche,
                         fontSize: 12,
@@ -245,4 +264,43 @@ class _ItemMenu extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Franja Coral con texto Azul noche (legibilidad 19.3) que avisa de alertas
+/// de seguridad pendientes y lleva a la bandeja.
+class _AvisoAlertas extends StatelessWidget {
+  const _AvisoAlertas({required this.pendientes, required this.alRevisar});
+
+  final int pendientes;
+  final VoidCallback alRevisar;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        liveRegion: true,
+        child: Material(
+          key: const Key('aviso-alertas'),
+          color: ColoresAdmin.coral,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            child: Row(children: [
+              const Icon(Icons.gpp_maybe_outlined, color: ColoresAdmin.azulNoche),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  pendientes == 1
+                      ? 'Hay 1 alerta de seguridad pendiente: alguien quedó bloqueado por intentos fallidos.'
+                      : 'Hay $pendientes alertas de seguridad pendientes por intentos fallidos.',
+                  style: const TextStyle(color: ColoresAdmin.azulNoche, fontWeight: FontWeight.w600),
+                ),
+              ),
+              TextButton(
+                key: const Key('revisar-alertas'),
+                style: TextButton.styleFrom(foregroundColor: ColoresAdmin.azulNoche),
+                onPressed: alRevisar,
+                child: const Text('Revisar'),
+              ),
+            ]),
+          ),
+        ),
+      );
 }
