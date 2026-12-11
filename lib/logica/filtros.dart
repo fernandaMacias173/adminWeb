@@ -37,15 +37,20 @@ class Filtros {
   /// Una abierta crítica va antes que cualquier otra abierta (v2.11).
   static int _urgencia(SolicitudSoporte s) => s.estado == 'abierto' && s.prioridad == 'critica' ? 0 : 1;
 
-  /// Filtra por estado y por emergencia (null = todas). Abiertas primero y,
+  /// Filtra por estado, por emergencia (null = todas) y, si [soloTecnicos],
+  /// deja solo los reportes técnicos de la app (v2.27). Abiertas primero y,
   /// entre ellas, las críticas; dentro de cada grupo, la más reciente primero.
   static List<SolicitudSoporte> soporte(
     Iterable<SolicitudSoporte> lista, {
     String? estado,
     String? prioridad,
+    bool soloTecnicos = false,
   }) {
     final r = lista
-        .where((s) => (estado == null || s.estado == estado) && (prioridad == null || s.prioridad == prioridad))
+        .where((s) =>
+            (estado == null || s.estado == estado) &&
+            (prioridad == null || s.prioridad == prioridad) &&
+            (!soloTecnicos || s.esTecnico))
         .toList()
       ..sort((a, b) {
         final p = (_prioridad[a.estado] ?? 3).compareTo(_prioridad[b.estado] ?? 3);

@@ -5,6 +5,7 @@ import '../../../core/tema/colores.dart';
 import '../../../core/utilidades/formato.dart';
 import '../../../datos/modelos/negocio_resumen.dart';
 import 'insignia_estado.dart';
+import 'soporte_remoto_negocio.dart';
 
 /// Confirmación antes de suspender o activar (F9.2). Devuelve true si acepta.
 Future<bool> confirmarCambioEstado(BuildContext context, NegocioResumen n) async {
@@ -41,7 +42,8 @@ Future<bool> confirmarCambioEstado(BuildContext context, NegocioResumen n) async
   return ok == true;
 }
 
-/// Ficha de solo lectura del documento principal (F9.2).
+/// Ficha de solo lectura del documento principal (F9.2), con el bloque de
+/// soporte técnico remoto (v2.27).
 Future<void> mostrarFichaNegocio(BuildContext context, NegocioResumen n) =>
     showDialog<void>(
       context: context,
@@ -51,8 +53,8 @@ Future<void> mostrarFichaNegocio(BuildContext context, NegocioResumen n) =>
           InsigniaEstado(estado: n.estado),
         ]),
         content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -67,8 +69,10 @@ Future<void> mostrarFichaNegocio(BuildContext context, NegocioResumen n) =>
                 'catálogo ni finanzas del negocio.',
                 style: TextStyle(fontSize: 13),
               ),
+              const SizedBox(height: 16),
+              BloqueSoporteRemoto(negocio: n),
             ],
-          ),
+          )),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cerrar')),

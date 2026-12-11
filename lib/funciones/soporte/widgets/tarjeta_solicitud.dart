@@ -43,12 +43,17 @@ class TarjetaSolicitud extends StatelessWidget {
     required this.ocupada,
     required this.alResponder,
     required this.alCerrar,
+    this.alVerNegocio,
   });
 
   final SolicitudSoporte solicitud;
   final bool ocupada;
   final VoidCallback alResponder;
   final VoidCallback alCerrar;
+
+  /// v2.27: abre la ficha del negocio (para generar su código); null si la
+  /// solicitud no está enlazada a un negocio registrado.
+  final VoidCallback? alVerNegocio;
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +91,26 @@ class TarjetaSolicitud extends StatelessWidget {
                 texto: 'Sin acceso (pre-login)',
                 icono: Icons.lock_outline,
                 color: ColoresAdmin.lila,
+              ),
+            if (s.recuperacionWhatsapp)
+              Insignia(
+                key: Key('whatsapp-${s.id}'),
+                texto: 'Recuperación por WhatsApp',
+                icono: Icons.key_outlined,
+                color: ColoresAdmin.lila,
+              ),
+            // v2.27: reporte técnico de la app con su tipo.
+            if (s.esTecnico && s.subtipo.isNotEmpty)
+              Insignia(
+                key: Key('subtipo-${s.id}'),
+                texto: SolicitudSoporte.subtipos[s.subtipo] ?? 'Problema técnico',
+                icono: switch (s.subtipo) {
+                  'sincronizacion' => Icons.sync_problem,
+                  'almacenamiento' => Icons.sd_storage_outlined,
+                  'red' => Icons.wifi_off,
+                  _ => Icons.build_outlined,
+                },
+                color: ColoresAdmin.fondo,
               ),
             InsigniaSoporte(estado: s.estado),
           ]),
@@ -136,6 +161,13 @@ class TarjetaSolicitud extends StatelessWidget {
                 spacing: 12,
                 runSpacing: 8,
                 children: [
+                  if (alVerNegocio != null)
+                    OutlinedButton.icon(
+                      key: Key('ficha-${s.id}'),
+                      onPressed: alVerNegocio,
+                      icon: const Icon(Icons.storefront_outlined),
+                      label: Text(s.recuperacionWhatsapp ? 'Abrir ficha y generar código' : 'Ver ficha del negocio'),
+                    ),
                   OutlinedButton.icon(
                     key: Key('cerrar-${s.id}'),
                     onPressed: alCerrar,

@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utilidades/errores.dart';
 import '../../../core/widgets/estado_vista.dart';
 import '../../../datos/modelos/solicitud_soporte.dart';
+import '../../../datos/repositorios/negocios_repositorio.dart';
 import '../../../datos/repositorios/soporte_repositorio.dart';
+import '../../negocios/widgets/dialogos_negocio.dart';
 import '../../../logica/filtros.dart';
 import '../widgets/tarjeta_solicitud.dart';
 
@@ -21,6 +23,7 @@ class PantallaSoporte extends ConsumerStatefulWidget {
 class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
   String? _estado = 'abierto';
   String? _prioridad;
+  bool _soloTecnicos = false;
   final _ocupadas = <String>{};
 
   Future<void> _ejecutar(String id, Future<void> Function() accion, String exito) async {
@@ -47,6 +50,9 @@ class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
   @override
   Widget build(BuildContext context) {
     final lista = ref.watch(proveedorListaSoporte);
+    // v2.27: solo el documento principal (como la pestaña Negocios), para
+    // abrir la ficha desde una solicitud enlazada.
+    final negocios = {for (final n in ref.watch(proveedorListaNegocios).value ?? const []) n.uid: n};
     return lista.when(
       loading: () => const VistaCargando(texto: 'Cargando solicitudes…'),
       error: (e, _) => VistaMensaje(
@@ -58,9 +64,10 @@ class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
       ),
       data: (todas) {
         final conteo = Filtros.conteoSoporte(todas);
-        final visibles = Filtros.soporte(todas, estado: _estado, prioridad: _prioridad);
-        // Conteo por emergencia dentro del estado elegido.
-        final delEstado = Filtros.soporte(todas, estado: _estado);
+        final visibles = Filtros.soporte(todas, estado: _estado, prioridad: _prioridad, soloTecnicos: _soloTecnicos);
+        // Conteo por emergencia dentro del estado y el tipo elegidos.
+        final delEstado = Filtros.soporte(todas, estado: _estado, soloTecnicos: _soloTecnicos);
+        final tecnicos = Filtros.soporte(todas, estado: _estado, soloTecnicos: true).length;
         final porPrioridad = Filtros.conteoPrioridad(delEstado);
         final emergencias = <(String?, String)>[
           (null, 'Todas (${delEstado.length})'),
@@ -76,7 +83,8 @@ class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
         return Contenido(children: [
           const Encabezado(
             titulo: 'Soporte',
-            texto: 'Consultas que los negocios envían desde la app móvil, también sin iniciar sesión.',
+            texto: 'Consultas y reportes técnicos (sincronización, almacenamiento o red) que los negocios '
+                'envían desde la app móvil, también sin iniciar sesión.',
           ),
           Wrap(spacing: 10, runSpacing: 10, children: [
             for (final (valor, texto) in filtros)
@@ -86,6 +94,23 @@ class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
                 selected: _estado == valor,
                 onSelected: (_) => setState(() => _estado = valor),
               ),
+          ]),
+          const SizedBox(height: 12),
+          Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            const Text('Tipo:', style: TextStyle(fontWeight: FontWeight.w600)),
+            ChoiceChip(
+              key: const Key('tipo-todas'),
+              label: const Text('Todas'),
+              selected: !_soloTecnicos,
+              onSelected: (_) => setState(() => _soloTecnicos = false),
+            ),
+            ChoiceChip(
+              key: const Key('tipo-tecnicos'),
+              avatar: const Icon(Icons.build_outlined, size: 18),
+              label: Text('Reportes técnicos ($tecnicos)'),
+              selected: _soloTecnicos,
+              onSelected: (_) => setState(() => _soloTecnicos = true),
+            ),
           ]),
           const SizedBox(height: 12),
           Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -120,6 +145,9 @@ class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
                   ocupada: _ocupadas.contains(s.id),
                   alResponder: () => _responder(s),
                   alCerrar: () => _cerrar(s),
+                  alVerNegocio: negocios[s.negocioId] == null
+                      ? null
+                      : () => mostrarFichaNegocio(context, negocios[s.negocioId]!),
                 ),
               ),
         ]);
