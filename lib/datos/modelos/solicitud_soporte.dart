@@ -15,6 +15,7 @@ class SolicitudSoporte {
     this.categoria = 'consulta',
     this.prioridad = 'media',
     this.origen = 'app_autenticada',
+    this.subtipo = '',
   });
 
   final String id;
@@ -42,6 +43,12 @@ class SolicitudSoporte {
   /// `pre_login` (sin sesión) o `app_autenticada`.
   final String origen;
 
+  /// v2.27: tipo del reporte técnico (`sincronizacion`, `almacenamiento`,
+  /// `red` u `otro`); vacío en las demás solicitudes.
+  final String subtipo;
+
+  bool get esTecnico => categoria == 'tecnico';
+
   bool get preLogin => origen == 'pre_login';
 
   static const prioridades = <String, String>{
@@ -55,6 +62,13 @@ class SolicitudSoporte {
     'cobro': 'Cobro',
     'tecnico': 'Técnico',
     'consulta': 'Consulta',
+  };
+
+  static const subtipos = <String, String>{
+    'sincronizacion': 'Sincronización',
+    'almacenamiento': 'Almacenamiento',
+    'red': 'Red o conexión',
+    'otro': 'Otro problema técnico',
   };
 
   static const estados = <String, String>{
@@ -78,5 +92,6 @@ class SolicitudSoporte {
         categoria: m['categoria'] as String? ?? 'consulta',
         prioridad: m['prioridad'] as String? ?? 'media',
         origen: m['origen'] as String? ?? 'app_autenticada',
+        subtipo: m['subtipo'] as String? ?? '',
       );
 }

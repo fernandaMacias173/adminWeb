@@ -87,6 +87,19 @@ class TarjetaSolicitud extends StatelessWidget {
                 icono: Icons.lock_outline,
                 color: ColoresAdmin.lila,
               ),
+            // v2.27: reporte técnico de la app con su tipo.
+            if (s.esTecnico && s.subtipo.isNotEmpty)
+              Insignia(
+                key: Key('subtipo-${s.id}'),
+                texto: SolicitudSoporte.subtipos[s.subtipo] ?? 'Problema técnico',
+                icono: switch (s.subtipo) {
+                  'sincronizacion' => Icons.sync_problem,
+                  'almacenamiento' => Icons.sd_storage_outlined,
+                  'red' => Icons.wifi_off,
+                  _ => Icons.build_outlined,
+                },
+                color: ColoresAdmin.fondo,
+              ),
             InsigniaSoporte(estado: s.estado),
           ]),
           if (s.correoContacto.isNotEmpty || s.telefonoContacto.isNotEmpty) ...[

@@ -9,6 +9,7 @@ import 'package:eventaflex_admin/datos/repositorios/autenticacion_repositorio.da
 import 'package:eventaflex_admin/datos/repositorios/negocios_repositorio.dart';
 import 'package:eventaflex_admin/datos/repositorios/soporte_repositorio.dart';
 import 'package:eventaflex_admin/datos/servicios/intentos_acceso.dart';
+import 'package:eventaflex_admin/datos/servicios/soporte_remoto_servicio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -159,6 +160,35 @@ class AlertasFalso implements AlertasRepositorio {
   }
 }
 
+/// Soporte remoto falso (v2.27): registra cada llamada; [error] simula un fallo del Worker.
+class SoporteRemotoFalso implements SoporteRemoto {
+  final llamadas = <String>[];
+  ErrorSoporteRemoto? error;
+
+  Future<void> _registrar(String llamada) async {
+    llamadas.add(llamada);
+    if (error != null) throw error!;
+  }
+
+  @override
+  Future<CodigoRecuperacion> generarCodigo(String negocioId) async {
+    await _registrar('codigo:$negocioId');
+    return CodigoRecuperacion('K7PM-3QXD', DateTime(2026, 12, 11, 15, 30));
+  }
+
+  @override
+  Future<void> cambiarCorreo(String negocioId, String correo) => _registrar('correo:$negocioId:$correo');
+
+  @override
+  Future<void> desbloquearNegocio(String negocioId) => _registrar('desbloquear:$negocioId');
+
+  @override
+  Future<void> desbloquearAlerta(String alertaId) => _registrar('alerta:$alertaId');
+
+  @override
+  Future<void> resincronizar(String negocioId) => _registrar('resincronizar:$negocioId');
+}
+
 class AlertaIntentosFalsa implements AlertaIntentos {
   final enviadas = <String>[];
   @override
@@ -195,7 +225,8 @@ NegocioResumen negocio(
 
 SolicitudSoporte solicitud(String id,
         {String estado = 'abierto', DateTime? creada, String respuesta = '', String prioridad = 'media',
-        String origen = 'app_autenticada', String correo = '', String telefono = ''}) =>
+        String origen = 'app_autenticada', String correo = '', String telefono = '',
+        String categoria = 'consulta', String subtipo = ''}) =>
     SolicitudSoporte(
       id: id,
       negocioId: 'n-$id',
@@ -208,6 +239,8 @@ SolicitudSoporte solicitud(String id,
       origen: origen,
       correoContacto: correo,
       telefonoContacto: telefono,
+      categoria: categoria,
+      subtipo: subtipo,
     );
 
 final errorPermisos = FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');
@@ -222,6 +255,8 @@ Future<void> montar(
   SoporteFalso? soporte,
   AlertasFalso? alertas,
   AlertaIntentosFalsa? alertaIntentos,
+  SoporteRemotoFalso? soporteRemoto,
+  List<Uri>? enlaces,
   DateTime Function()? reloj,
   Size tamano = const Size(1400, 1000),
 }) async {
@@ -236,6 +271,11 @@ Future<void> montar(
       proveedorSoporte.overrideWithValue(soporte ?? SoporteFalso(const [])),
       proveedorAlertas.overrideWithValue(alertas ?? AlertasFalso(const [])),
       proveedorAlertaIntentos.overrideWithValue(alertaIntentos ?? AlertaIntentosFalsa()),
+      proveedorSoporteRemoto.overrideWithValue(soporteRemoto ?? SoporteRemotoFalso()),
+      proveedorAbrirEnlace.overrideWithValue((uri) async {
+        enlaces?.add(uri);
+        return true;
+      }),
       if (reloj != null) proveedorRelojAcceso.overrideWithValue(reloj),
     ],
     child: MaterialApp(theme: TemaAdmin.claro, home: hijo is Scaffold ? hijo : Scaffold(body: hijo)),
