@@ -282,3 +282,12 @@ Future<void> montar(
   ));
   await tester.pumpAndSettle();
 }
+
+extension SolicitudConNegocio on SolicitudSoporte {
+  /// Copia enlazada a un negocio registrado (v2.27).
+  SolicitudSoporte copiarNegocio(String negocioId) => SolicitudSoporte(
+        id: id, negocioId: negocioId, nombreNegocio: nombreNegocio, mensaje: mensaje, estado: estado,
+        respuesta: respuesta, creadoEn: creadoEn, prioridad: prioridad, origen: origen, categoria: categoria,
+        correoContacto: correoContacto, telefonoContacto: telefonoContacto, subtipo: subtipo,
+      );
+}

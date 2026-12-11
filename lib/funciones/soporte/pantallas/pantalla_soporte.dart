@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utilidades/errores.dart';
 import '../../../core/widgets/estado_vista.dart';
 import '../../../datos/modelos/solicitud_soporte.dart';
+import '../../../datos/repositorios/negocios_repositorio.dart';
 import '../../../datos/repositorios/soporte_repositorio.dart';
+import '../../negocios/widgets/dialogos_negocio.dart';
 import '../../../logica/filtros.dart';
 import '../widgets/tarjeta_solicitud.dart';
 
@@ -48,6 +50,9 @@ class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
   @override
   Widget build(BuildContext context) {
     final lista = ref.watch(proveedorListaSoporte);
+    // v2.27: solo el documento principal (como la pestaña Negocios), para
+    // abrir la ficha desde una solicitud enlazada.
+    final negocios = {for (final n in ref.watch(proveedorListaNegocios).value ?? const []) n.uid: n};
     return lista.when(
       loading: () => const VistaCargando(texto: 'Cargando solicitudes…'),
       error: (e, _) => VistaMensaje(
@@ -140,6 +145,9 @@ class _PantallaSoporteState extends ConsumerState<PantallaSoporte> {
                   ocupada: _ocupadas.contains(s.id),
                   alResponder: () => _responder(s),
                   alCerrar: () => _cerrar(s),
+                  alVerNegocio: negocios[s.negocioId] == null
+                      ? null
+                      : () => mostrarFichaNegocio(context, negocios[s.negocioId]!),
                 ),
               ),
         ]);

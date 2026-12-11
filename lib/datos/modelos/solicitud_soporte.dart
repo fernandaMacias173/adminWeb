@@ -51,6 +51,9 @@ class SolicitudSoporte {
 
   bool get preLogin => origen == 'pre_login';
 
+  /// v2.27: pedido de código desde "Recuperar por WhatsApp" (lo crea el Worker).
+  bool get recuperacionWhatsapp => origen == 'recuperacion_whatsapp';
+
   static const prioridades = <String, String>{
     'critica': 'Crítica',
     'media': 'Media',

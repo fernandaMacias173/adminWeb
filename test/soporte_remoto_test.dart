@@ -164,4 +164,25 @@ void main() {
       expect(find.byKey(const Key('solicitud-t1')), findsOneWidget);
     });
   });
+
+  group('Recuperación por WhatsApp', () {
+    testWidgets('la solicitud se marca y abre la ficha del negocio para generar el código', (tester) async {
+      final remoto = SoporteRemotoFalso();
+      await montar(tester, const PantallaSoporte(),
+          negocios: NegociosFalso(_negocios),
+          soporteRemoto: remoto,
+          soporte: SoporteFalso([
+            solicitud('w1', prioridad: 'critica', origen: 'recuperacion_whatsapp', categoria: 'acceso').copiarNegocio('a'),
+            solicitud('s2'),
+          ]));
+      expect(find.byKey(const Key('whatsapp-w1')), findsOneWidget);
+      expect(find.byKey(const Key('ficha-s2')), findsNothing, reason: 'sin negocio registrado no hay ficha');
+      await tocar(tester, 'ficha-w1');
+      expect(find.byKey(const Key('soporte-remoto')), findsOneWidget);
+      await tocar(tester, 'soporte-codigo');
+      await tocar(tester, 'confirmar-soporte');
+      expect(remoto.llamadas, ['codigo:a']);
+      expect(find.text('K7PM-3QXD'), findsOneWidget);
+    });
+  });
 }
