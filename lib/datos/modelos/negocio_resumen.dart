@@ -11,6 +11,9 @@ class NegocioResumen {
     this.rubro = '',
     this.ultimoAcceso,
     this.creadoEn,
+    this.accesoWeb = false,
+    this.accesoWebActualizadoEn,
+    this.accesoWebActualizadoPor = '',
   });
 
   final String uid;
@@ -24,7 +27,31 @@ class NegocioResumen {
   final DateTime? ultimoAcceso;
   final DateTime? creadoEn;
 
+  /// v2.30 (DERCAS 5.1 y 7.2): acceso pagado a la App Web. Solo `true` lo
+  /// activa; ausente o cualquier otro valor cuenta como sin acceso.
+  final bool accesoWeb;
+
+  /// Auditoría del último cambio de [accesoWeb]: cuándo y qué superadmin (uid).
+  final DateTime? accesoWebActualizadoEn;
+  final String accesoWebActualizadoPor;
+
   bool get activo => estado == 'activo';
+
+  /// Copia con otro estado o acceso web (el panel no edita nada más).
+  NegocioResumen con({String? estado, bool? accesoWeb, DateTime? accesoWebActualizadoEn, String? accesoWebActualizadoPor}) =>
+      NegocioResumen(
+        uid: uid,
+        nombre: nombre,
+        correo: correo,
+        telefono: telefono,
+        estado: estado ?? this.estado,
+        rubro: rubro,
+        ultimoAcceso: ultimoAcceso,
+        creadoEn: creadoEn,
+        accesoWeb: accesoWeb ?? this.accesoWeb,
+        accesoWebActualizadoEn: accesoWebActualizadoEn ?? this.accesoWebActualizadoEn,
+        accesoWebActualizadoPor: accesoWebActualizadoPor ?? this.accesoWebActualizadoPor,
+      );
 
   factory NegocioResumen.desdeMapa(String uid, Map<String, dynamic> m) =>
       NegocioResumen(
@@ -36,5 +63,8 @@ class NegocioResumen {
         rubro: m['rubro'] as String? ?? '',
         ultimoAcceso: m['ultimoAcceso'] as DateTime?,
         creadoEn: m['creadoEn'] as DateTime?,
+        accesoWeb: m['accesoWeb'] == true,
+        accesoWebActualizadoEn: m['accesoWebActualizadoEn'] as DateTime?,
+        accesoWebActualizadoPor: m['accesoWebActualizadoPor'] is String ? m['accesoWebActualizadoPor'] as String : '',
       );
 }

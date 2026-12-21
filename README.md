@@ -5,6 +5,7 @@ Panel web del superadministrador (Flutter Web, DERCAS 7 v2.10, tareas F9.0 a F9.
 - **Acceso:** correo y contraseña con el claim `admin: true`. Una cuenta sin el claim ve "Acceso restringido" y su sesión se cierra antes de leer datos. No hay registro público.
 - **Resumen:** negocios registrados, activos y suspendidos, rubros más frecuentes y últimos accesos.
 - **Negocios:** búsqueda por nombre, correo o rubro, filtro por estado, ficha de solo lectura y botón Suspender/Activar con confirmación (solo cambia `estado`).
+- **Acceso web (v2.30):** en la ficha del negocio, "Activar / Quitar acceso web" con confirmación. Cambia solo `accesoWeb` y registra quién y cuándo. Funciona solo después de publicar las reglas v2.30 de `BACK`; con las reglas anteriores, el cambio se rechaza y el panel muestra el error.
 - **Soporte:** filtrar por estado, responder (pasa a `respondido`) y cerrar.
 - **Privacidad (RN-04):** el panel nunca lee subcolecciones de un negocio (clientes, eventos, catálogo, finanzas). Las reglas de `BACK/firestore.rules` lo bloquean.
 
