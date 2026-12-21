@@ -78,13 +78,23 @@ class NegociosFalso implements NegociosRepositorio {
   @override
   Future<void> cambiarEstado(String uid, String estado) async {
     cambiosEstado.add((uid, estado));
+    _lista = [for (final n in _lista) n.uid == uid ? n.con(estado: estado) : n];
+    _cambios.add(_lista);
+  }
+
+  final cambiosAccesoWeb = <(String, bool)>[];
+
+  /// Si no es null, cambiarAccesoWeb falla con este error (p. ej. reglas viejas).
+  Object? errorAccesoWeb;
+
+  @override
+  Future<void> cambiarAccesoWeb(String uid, bool acceso) async {
+    if (errorAccesoWeb != null) throw errorAccesoWeb!;
+    cambiosAccesoWeb.add((uid, acceso));
     _lista = [
       for (final n in _lista)
         n.uid == uid
-            ? NegocioResumen(
-                uid: n.uid, nombre: n.nombre, correo: n.correo, telefono: n.telefono,
-                estado: estado, rubro: n.rubro, ultimoAcceso: n.ultimoAcceso, creadoEn: n.creadoEn,
-              )
+            ? n.con(accesoWeb: acceso, accesoWebActualizadoEn: DateTime.utc(2026, 12, 20, 15), accesoWebActualizadoPor: 'admin1')
             : n,
     ];
     _cambios.add(_lista);
@@ -211,6 +221,9 @@ NegocioResumen negocio(
   String estado = 'activo',
   String rubro = '',
   DateTime? acceso,
+  bool accesoWeb = false,
+  DateTime? accesoWebEn,
+  String accesoWebPor = '',
 }) =>
     NegocioResumen(
       uid: uid,
@@ -221,6 +234,9 @@ NegocioResumen negocio(
       rubro: rubro,
       ultimoAcceso: acceso,
       creadoEn: DateTime.utc(2026, 1, 15, 17),
+      accesoWeb: accesoWeb,
+      accesoWebActualizadoEn: accesoWebEn,
+      accesoWebActualizadoPor: accesoWebPor,
     );
 
 SolicitudSoporte solicitud(String id,
@@ -268,6 +284,7 @@ Future<void> montar(
     overrides: [
       proveedorAutenticacion.overrideWithValue(auth ?? AutenticacionFalsa()),
       proveedorNegocios.overrideWithValue(negocios ?? NegociosFalso(const [])),
+      proveedorUidAdmin.overrideWithValue(() => 'admin1'),
       proveedorSoporte.overrideWithValue(soporte ?? SoporteFalso(const [])),
       proveedorAlertas.overrideWithValue(alertas ?? AlertasFalso(const [])),
       proveedorAlertaIntentos.overrideWithValue(alertaIntentos ?? AlertaIntentosFalsa()),

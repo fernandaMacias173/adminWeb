@@ -4,14 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../modelos/negocio_resumen.dart';
 
-/// Lee solo documentos principales `Negocios/{uid}` y cambia solo `estado`
-/// (DERCAS 7.2 y 23). Nunca toca subcolecciones (RN-04).
+/// Lee solo documentos principales `Negocios/{uid}` y cambia solo `estado` y
+/// `accesoWeb` (DERCAS 7.2 y 23). Nunca toca subcolecciones (RN-04).
 abstract class NegociosRepositorio {
   Stream<List<NegocioResumen>> observar();
 
   /// `activo` o `suspendido`. La app móvil deja de leer y escribir al instante
   /// porque las reglas exigen `estado == 'activo'`.
   Future<void> cambiarEstado(String uid, String estado);
+
+  /// v2.30: activa o quita el acceso pagado a la App Web. Con `false`, las
+  /// reglas cortan al instante las sesiones web abiertas; la app móvil sigue igual.
+  Future<void> cambiarAccesoWeb(String uid, bool acceso);
 }
 
 class NegociosFirestore implements NegociosRepositorio {
@@ -33,6 +37,7 @@ class NegociosFirestore implements NegociosRepositorio {
                 ...m,
                 'ultimoAcceso': _fecha(m['ultimoAcceso']),
                 'creadoEn': _fecha(m['creadoEn']),
+                'accesoWebActualizadoEn': _fecha(m['accesoWebActualizadoEn']),
               });
             }).toList(),
           );
@@ -52,12 +57,35 @@ class NegociosFirestore implements NegociosRepositorio {
       'estadoActualizadoPor': admin,
     });
   }
+
+  @override
+  Future<void> cambiarAccesoWeb(String uid, bool acceso) {
+    final admin = _uidAdmin();
+    if (admin == null) throw StateError('Sin sesión de superadministrador.');
+    // Escritura separada del `estado`, con auditoría (DERCAS 23, v2.30): las
+    // reglas exigen exactamente estos tres campos, la hora del servidor y el
+    // uid de quien tiene la sesión.
+    return _db.doc('Negocios/$uid').update({
+      'accesoWeb': acceso,
+      'accesoWebActualizadoEn': FieldValue.serverTimestamp(),
+      'accesoWebActualizadoPor': admin,
+    });
+  }
 }
+
+/// uid del superadministrador con sesión, o null (también en pruebas sin Firebase).
+final proveedorUidAdmin = Provider<String? Function()>((ref) => () {
+      try {
+        return FirebaseAuth.instance.currentUser?.uid;
+      } catch (_) {
+        return null;
+      }
+    });
 
 final proveedorNegocios = Provider<NegociosRepositorio>(
   (ref) => NegociosFirestore(
     FirebaseFirestore.instance,
-    () => FirebaseAuth.instance.currentUser?.uid,
+    ref.watch(proveedorUidAdmin),
   ),
 );
 
